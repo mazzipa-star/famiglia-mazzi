@@ -46,6 +46,11 @@ const viewer = document.getElementById("visore-drive");
 const photo = document.getElementById("foto-drive");
 const title = document.getElementById("titolo-foto");
 const searchButton = document.getElementById("cerca-drive");
+const monthsMenu = form.elements.mese;
+const descriptions = document.getElementById("descrizioni-drive");
+const monthFormat = new Intl.DateTimeFormat("it", {month:"long", timeZone:"UTC"});
+let indexedKey = "";
+let indexed = [];
 let token = "";
 let expires = 0;
 let imageUrl = "";
@@ -149,7 +154,7 @@ async function findPhotos(id, accessToken, initialPath, filters) {
       if (filters.anno && !initialPath.length && date.year !== filters.anno) continue;
       if (filters.mese && date.month !== Number(filters.mese)) continue;
       if (query.some(word => !searchable.includes(word))) continue;
-      matches.push({file,path:current.path});
+      matches.push({file,path:current.path,date});
     }
   }
   return matches;
@@ -221,12 +226,62 @@ viewer.addEventListener("close", () => {
   imageUrl = "";
   photo.removeAttribute("src");
 });
-form.elements.famiglia.addEventListener("change", fillYears);
+function selectionKey() {
+  return JSON.stringify([form.elements.famiglia.value, years.value]);
+}
+
+function resetFacets() {
+  monthsMenu.replaceChildren(new Option("Tutti", ""));
+  monthsMenu.disabled = true;
+  descriptions.replaceChildren();
+  form.elements.testo.value = "";
+  results.replaceChildren();
+  if (form.dataset.clientId) status.textContent = "Premi Cerca su Drive per leggere le foto e i filtri di questa selezione.";
+}
+
+function listMonths(items) {
+  const available = [...new Set(items.map(item => item.date.month).filter(Boolean))].sort((a,b) => a-b);
+  const options = available.map(month => new Option(monthFormat.format(new Date(Date.UTC(2020,month-1,1))), String(month)));
+  if (items.some(item => !item.date.month)) options.push(new Option("Mese non noto", "?"));
+  monthsMenu.replaceChildren(new Option("Tutti", ""), ...options);
+  monthsMenu.disabled = options.length === 0;
+}
+
+function renderSelection() {
+  const month = monthsMenu.value;
+  const items = indexed.filter(item => !month || String(item.date.month || "?") === month);
+  const labels = new Set();
+  for (const {file,path} of items) {
+    const folderLabels = path.filter(part => !/^\d{4}$/.test(part))
+      .map(part => part.replace(/^\d{4}[-_. ](?:0?[1-9]|1[0-2])(?:[-_. ]\d{2})?[-_. ]*/, "").trim());
+    const filenameLabel = file.name.replace(/\.[^.]+$/, "")
+      .replace(/^\d{4}[-_. ](?:0?[1-9]|1[0-2])(?:[-_. ]\d{2})?[-_. ]*/, "")
+      .replace(/[-_ ](?:img|image|dsc)[-_ ]?\d+$/i, "").trim();
+    for (const label of [file.description?.trim(), ...folderLabels, filenameLabel]) {
+      if (label && !/^\d+$|^(img|image|dsc|pxl)[-_ ]?\d+/i.test(label)) labels.add(label);
+    }
+  }
+  descriptions.replaceChildren(...[...labels].sort((a,b) => a.localeCompare(b,"it")).map(label => new Option(label,label)));
+  const words = normalize(form.elements.testo.value.trim()).split(/\s+/).filter(Boolean);
+  const matching = items.filter(({file,path}) => {
+    const searchable = normalize([...path,file.name,file.description || ""].join(" "));
+    return words.every(word => searchable.includes(word));
+  });
+  showResults(matching,token);
+  status.textContent = matching.length ? matching.length + " foto trovate." : "Nessuna foto corrisponde ai filtri.";
+}
+
+form.elements.famiglia.addEventListener("change", () => {fillYears(); resetFacets();});
+years.addEventListener("change", resetFacets);
+monthsMenu.addEventListener("change", () => {
+  form.elements.testo.value = "";
+  if (indexedKey === selectionKey()) renderSelection();
+});
 fillYears();
 function enableSearch() {
   if (!form.dataset.clientId || !window.google?.accounts?.oauth2) return;
   searchButton.disabled = false;
-  status.textContent = "Imposta i filtri. Google potrà chiederti di accedere.";
+  status.textContent = "Scegli famiglia e anno, poi premi Cerca su Drive per caricare i mesi disponibili.";
 }
 enableSearch();
 addEventListener("load", enableSearch);
@@ -235,12 +290,18 @@ form.addEventListener("submit", async event => {
   searchButton.disabled = true;
   status.textContent = "Ricerca su Google Drive in corso…";
   const filters = Object.fromEntries(new FormData(form));
+  const key = selectionKey();
   try {
     const accessToken = await authorize();
-    const knownYear = filters.famiglia === "Mazzi" ? mazziYears[filters.anno] : "";
-    const items = await findPhotos(knownYear || folders[filters.famiglia], accessToken, knownYear ? [filters.anno] : [], filters);
-    showResults(items, accessToken);
-    status.textContent = items.length ? items.length + " foto trovate." : "Nessuna foto corrisponde ai filtri.";
+    if (indexedKey !== key || monthsMenu.disabled) {
+      const knownYear = filters.famiglia === "Mazzi" ? mazziYears[filters.anno] : "";
+      const items = await findPhotos(knownYear || folders[filters.famiglia], accessToken, knownYear ? [filters.anno] : [], {...filters,mese:"",testo:""});
+      if (key !== selectionKey()) return;
+      indexed = items;
+      indexedKey = key;
+      listMonths(items);
+    }
+    renderSelection();
   } catch (error) {
     status.textContent = error.message;
   } finally {
