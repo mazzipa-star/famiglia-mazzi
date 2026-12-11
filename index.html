@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Famiglia Mazzi | Album di famiglia</title>
+<style>
+:root{color-scheme:light;--paper:#f8f3e5;--ink:#203648;--olive:#505931;--line:#aba88b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:1.05rem/1.6 Georgia,serif;background:radial-gradient(ellipse at top,#fffdf5,var(--paper) 75%);min-height:100vh}
+a{color:inherit} a:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+header,main,footer{width:min(1120px,92%);margin:auto}
+header{text-align:center;border-bottom:1px solid var(--line);padding:1.2rem 0 .85rem}
+.brand{font-size:clamp(2rem,7vw,4rem);text-decoration:none;line-height:1.2}
+nav{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.45rem 1.4rem;margin-top:.85rem;font:600 .94rem/1.5 system-ui,sans-serif}
+nav a,.button{text-decoration:none} nav a:hover{text-decoration:underline}
+.button{background:var(--olive);color:white;padding:.4rem .8rem;border-radius:.25rem;display:inline-block}
+figure{margin:1.55rem 0 1.25rem;text-align:center}
+figure img{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border:7px solid #fffdf6;outline:1px solid var(--line);box-shadow:0 6px 16px #2c231529;filter:sepia(.14)}
+figcaption{font-style:italic;margin-top:.7rem}
+h1,h2,h3{line-height:1.15;font-weight:normal}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);text-align:center;margin:1.3rem 0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.card,.archive,details,section.panel{border:1px solid var(--line);border-radius:.32rem;background:#fffdf598}
+.card{text-decoration:none;padding:1rem;display:flex;justify-content:space-between;align-items:center;font-size:clamp(1.1rem,2.8vw,1.55rem);gap:.5rem}
+.card:hover,summary:hover{background:#eae7d2}
+.archive{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.35rem;margin:1.3rem 0;background:#ebe8d3}
+.archive h2{margin:0}
+section.panel,details{margin:1rem 0;padding:1rem 1.35rem;scroll-margin-top:1rem}
+.panel h2{margin:.15rem 0 .5rem}.panel p,details p{margin:.4rem 0}
+summary{cursor:pointer;font-size:1.3rem}
+.filters{display:flex;flex-wrap:wrap;gap:.8rem;margin:1rem 0}.filters label{display:grid;gap:.25rem}
+input,select,button{font:inherit}select,input[type="search"]{padding:.35rem;max-width:100%}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1rem}.gallery figure{margin:0;text-align:left;overflow-wrap:anywhere}.gallery img{aspect-ratio:4/3;filter:none;border:0;outline:0;box-shadow:none}.gallery a{display:block}
+footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;padding:1rem;color:#484d3a}
+@media(max-width:640px){.cards{grid-template-columns:1fr;gap:.55rem}figure img{aspect-ratio:2/1}.archive{align-items:flex-start;flex-direction:column}nav{gap:.45rem .9rem}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="./">Famiglia Mazzi</a>
+<nav aria-label="Menu principale">
+<a href="#famiglie">Famiglie</a><a href="#albero">Albero genealogico</a><a href="#album">Foto e video</a><a href="#selezione">Album di famiglia</a><a href="#storie">Storie e documenti</a><a href="#archivio">Archivio condiviso</a><a class="button" href="#accesso">Accedi</a>
+</nav>
+</header>
+<main>
+<figure><img src="copertina.jpg" width="1650" height="550" alt="Scena illustrativa di un pranzo di famiglia in giardino"><figcaption>Un ritrovo di famiglia · immagine illustrativa</figcaption></figure>
+<section id="famiglie" aria-labelledby="titolo">
+<h1 id="titolo">Le nostre famiglie</h1>
+<div class="cards">
+<a class="card" href="#mazzi">Famiglia Mazzi <span aria-hidden="true">→</span></a>
+<a class="card" href="#borgese">Famiglia Borgese <span aria-hidden="true">→</span></a>
+<a class="card" href="#finardi">Famiglia Finardi <span aria-hidden="true">→</span></a>
+</div>
+</section>
+<div class="archive"><h2>Archivio condiviso</h2><a class="button" href="#archivio">Sfoglia l’archivio</a></div>
+<details id="mazzi"><summary>Famiglia Mazzi</summary><p>Gli album e i racconti dei Mazzi verranno aggiunti dopo l’attivazione dell’area riservata.</p></details>
+<details id="borgese"><summary>Famiglia Borgese</summary><p>Gli album e i racconti dei Borgese verranno aggiunti dopo l’attivazione dell’area riservata.</p></details>
+<details id="finardi"><summary>Famiglia Finardi</summary><p>Gli album e i racconti dei Finardi verranno aggiunti dopo l’attivazione dell’area riservata.</p></details>
+<details id="albero"><summary>Albero genealogico</summary><p>Il collegamento con i Martinelli passa da Grazia «Graziella» Martinelli ed Eros Mazzi.</p><p><a href="https://mazzipa-star.github.io/FAMIGLIA-MARTINELLI/genealogia.html">Consulta la genealogia Martinelli</a> e seleziona il ramo <strong>Graziella</strong>.</p></details>
+<details id="album"><summary>Archivio foto e video</summary>
+<p>Per provare la consultazione, seleziona sul Mac una cartella di foto, anche dalla cartella sincronizzata di Drive. L’anteprima resta in questo browser.</p>
+<label>Cartella di foto <input id="cartella" type="file" webkitdirectory multiple></label>
+<div class="filters">
+<label>Famiglia <select id="famiglia"><option value="">Tutte</option></select></label>
+<label>Anno <select id="anno"><option value="">Tutti</option></select></label>
+<label>Mese <select id="mese"><option value="">Tutti</option></select></label>
+<label>Luogo o nome <input id="luogo" type="search" placeholder="Es. Verona"></label>
+</div>
+<p id="esito" role="status">Seleziona una cartella per iniziare.</p>
+<div id="risultati" class="gallery"></div>
+<button id="altre" type="button" hidden>Mostra altre foto</button>
+</details>
+<details id="selezione"><summary>Album di famiglia</summary><p>Le migliori foto in alta definizione, ordinate per anno.</p>
+<label>Cartella delle foto selezionate <input id="cartella-album" type="file" webkitdirectory multiple></label>
+<label>Anno <select id="anno-album"><option value="">Tutti</option></select></label>
+<p id="esito-album" role="status">Seleziona una cartella per iniziare.</p>
+<div id="risultati-album" class="gallery"></div>
+<button id="altre-album" type="button" hidden>Mostra altre foto</button>
+</details>
+<details id="storie"><summary>Storie e documenti</summary><p>Qui troveranno posto racconti, lettere e documenti di famiglia.</p></details>
+<details id="archivio"><summary>Archivio condiviso</summary><p>Qui si potranno consultare e caricare i ricordi condivisi con più famiglie. Il caricamento sarà disponibile dopo l’attivazione degli accessi.</p></details>
+<section class="panel" id="accesso"><h2>Accesso riservato</h2><p>Gli account familiari saranno attivati prima del caricamento dei contenuti privati.</p></section>
+</main>
+<footer>Famiglia Mazzi · Album di famiglia</footer>
+<script>
+function openSection() {
+  const section = document.getElementById(location.hash.slice(1));
+  if (section instanceof HTMLDetailsElement) section.open = true;
+}
+addEventListener('hashchange', openSection);
+openSection();
+</script>
+<script src="archivio.js" defer></script>
+</body>
+</html>
