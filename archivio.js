@@ -146,7 +146,6 @@ async function findPhotos(id, accessToken, initialPath, filters) {
       const path = [...current.path,file.name];
       const date = readDate(path);
       const searchable = normalize([...path,file.description || ""].join(" "));
-      if (filters.anno && !mazziYears[filters.anno] && date.year !== filters.anno) continue;
       if (filters.anno && !initialPath.length && date.year !== filters.anno) continue;
       if (filters.mese && date.month !== Number(filters.mese)) continue;
       if (query.some(word => !searchable.includes(word))) continue;
@@ -183,8 +182,8 @@ function showResults(items, accessToken) {
   thumbnailObserver = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      const img = entry.target;
-      thumbnailObserver.unobserve(img);
+      const img = entry.target.querySelector("img");
+      thumbnailObserver.unobserve(entry.target);
       drive("/" + encodeURIComponent(img.dataset.file), {alt:"media"}, accessToken)
         .then(response => response.blob())
         .then(blob => {
@@ -210,7 +209,7 @@ function showResults(items, accessToken) {
     const caption = document.createElement("figcaption");
     caption.textContent = [path.join(" / "),file.description].filter(Boolean).join(" · ");
     figure.append(button,caption);
-    thumbnailObserver.observe(img);
+    thumbnailObserver.observe(button);
     return figure;
   });
   results.replaceChildren(...cards);
