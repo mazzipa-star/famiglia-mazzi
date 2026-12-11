@@ -95,17 +95,19 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 </select>
 <a id="apri-anno-drive" class="button" href="https://drive.google.com/drive/folders/1CsEUDymhHhwySG-Wj8sykHTO2xkBJrou">Apri su Drive</a></p>
 <p><a href="https://drive.google.com/drive/folders/1CsEUDymhHhwySG-Wj8sykHTO2xkBJrou">Apri l’archivio foto Mazzi su Google Drive</a></p>
+<details class="prova-locale"><summary>Prova con foto dal Mac</summary>
 <p>Per provare la consultazione, seleziona sul Mac una cartella di foto, anche dalla cartella sincronizzata di Drive. L’anteprima resta in questo browser.</p>
 <label>Cartella di foto <input id="cartella" type="file" webkitdirectory multiple></label>
 <div class="filters">
 <label>Famiglia <select id="famiglia"><option value="">Tutte</option></select></label>
-<label>Anno <select id="anno"><option value="">Tutti</option></select></label>
+<label>Anno delle foto locali <select id="anno"><option value="">Tutti</option></select></label>
 <label>Mese <select id="mese"><option value="">Tutti</option></select></label>
 <label>Luogo o nome <input id="luogo" type="search" placeholder="Es. Verona"></label>
 </div>
 <p id="esito" role="status">Seleziona una cartella per iniziare.</p>
 <div id="risultati" class="gallery"></div>
 <button id="altre" type="button" hidden>Mostra altre foto</button>
+</details>
 </details>
 <details id="selezione"><summary>Album di famiglia</summary><p>Le migliori foto in alta definizione, ordinate per anno.</p>
 <label>Cartella delle foto selezionate <input id="cartella-album" type="file" webkitdirectory multiple></label>
