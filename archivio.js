@@ -1,123 +1,250 @@
 "use strict";
 
-const months = new Intl.DateTimeFormat("it", { month: "long", timeZone: "UTC" });
-const monthOptions = Array.from({ length: 12 }, (_, index) => {
-  const value = String(index + 1).padStart(2, "0");
-  return [value, months.format(new Date(Date.UTC(2000, index, 1)))];
-});
-const monthLabels = new Map(monthOptions);
+const folders = {
+  Mazzi: "1CsEUDymhHhwySG-Wj8sykHTO2xkBJrou",
+  Borgese: "11jMSMRm74pT6iNUeJo_m3EspIKVW6BUg",
+  Finardi: "1z54EIBkFe_wYiFv-tMqwSEShqjcKo-Bw",
+  "Archivio condiviso": "17F9oS3khWo3Kgt2sdeAaAwXR-71wgWY8"
+};
+const mazziYears = {
+  "1980": "1y1qVDG2c4tI0aaW479MPT-hNqHp6Ty76",
+  "1983": "1lEqDA6Fr-Dk__o6trVnTfgWT9bXtyaLm",
+  "1988": "1c4JRKzyTK1kCttpDi2AVpT3t-ODtpjNj",
+  "1989": "1OIwN8XhvW8519WbyPOvZsp7H57EaNU66",
+  "1990": "1_2Ok_nul2syaa0irupLzIxxbF-faoTzq",
+  "1993": "1Vu-z7GTZYqDRX-zNzqV9l_CfpmrMXHMf",
+  "1994": "1974bhIs8xjQGJncWh1x24wWkxWz9UqCT",
+  "1995": "1BljNWsNwo5pyZJYIcZLEBc9MtgowbTr8",
+  "1996": "1rSLwwgENyezw61MB8-uZ6f-Yli6FG02R",
+  "1997": "1Zlx1YkUjsYUFR83-UWWQA-G63R6QeeEo",
+  "1998": "12yIWHcPUVg-2JYpY30rm1p6yoYPoGjPv",
+  "1999": "129NhS6a053XHjqANM_9nntn1nJrRmfYt",
+  "2000": "174XYuN-cQf7GfidfcNeTNa7HtB26Hb3x",
+  "2001": "1xOUFbv5ec37w3aGadfN5sF7aFy4d3J8a",
+  "2002": "1bBWy5dKyVolUn9elqZM2BJLJckynrGdo",
+  "2003": "1baLpsOugLyFoVa8BTSvNrELsI0f8ofHO",
+  "2004": "1xHh7GaKgWxG1ksM6jE6DAuda8NNoP6Ar",
+  "2005": "1jSV0NPFsG2lBM8RUsVkaDrYkvX2FnqyN",
+  "2006": "1OuV9rAws-VZvU243UBgkATqL7LDRVOt0",
+  "2007": "1dSVuUCiPvqzDCFlWl6Z31k9LRN_CRvE0",
+  "2008": "1YrHuG3QXsPqhtiZrR6hTYREcu9rYc1VK",
+  "2009": "1ng8R0QotTcCGEvv2f2dazYuj6XXidXqO",
+  "2012": "1gQx6rgmAq_9BBJxam8vh-xtTDRvamMLs",
+  "2013": "1z9VqU76_5kCLt3gOq3d6DJTwPB5pQ3JT",
+  "2014": "1uglvffPYnDa12f72a8OS3FlDhG7tPoch",
+  "2015": "1HBXJ0FNLPuGlwzvfrehanJDG-pTZYofW",
+  "Anni 70": "11HfxjTVg9nuWnDarxAZLwziF0f2JNIWA",
+  "Anni 80": "1AfosrU44xOR819xpGcZbIxE6Fhd8_FLd",
+  "Anni 90": "1zv9MS1rcLuWkw2nNhXMnfyKmi5SctGqu",
+  "Foto storiche": "1Cru3TjSiKotem1U0hmcZgREVTJCcL7I5"
+};
+const form = document.getElementById("ricerca-drive");
+const years = document.getElementById("anno-ricerca");
+const status = document.getElementById("stato-drive");
+const results = document.getElementById("risultati-drive");
+const viewer = document.getElementById("visore-drive");
+const photo = document.getElementById("foto-drive");
+const title = document.getElementById("titolo-foto");
+const searchButton = document.getElementById("cerca-drive");
+let token = "";
+let expires = 0;
+let imageUrl = "";
+let viewerRequest = 0;
+let thumbnailObserver;
+const thumbnailUrls = new Set();
+
+function normalize(text) {
+  return text.toLocaleLowerCase("it").normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
+
+function fillYears() {
+  const values = form.elements.famiglia.value === "Mazzi" ? Object.keys(mazziYears) : Array.from({length: new Date().getFullYear()-1899}, (_, index) => String(new Date().getFullYear()-index));
+  years.replaceChildren(new Option("Tutti", ""), ...values.map(value => new Option(value, value)));
+}
+
+function authorize() {
+  if (token && Date.now() < expires) return Promise.resolve(token);
+  return new Promise((resolve, reject) => {
+    google.accounts.oauth2.initTokenClient({
+      client_id: form.dataset.clientId,
+      scope: "https://www.googleapis.com/auth/drive.readonly",
+      error_callback: () => reject(new Error("Accesso a Google Drive interrotto.")),
+      callback: response => {
+        if (!response.access_token) {
+          reject(new Error("Autorizzazione Google Drive non concessa."));
+          return;
+        }
+        token = response.access_token;
+        expires = Date.now() + (Number(response.expires_in) - 30) * 1000;
+        resolve(token);
+      }
+    }).requestAccessToken();
+  });
+}
+
+async function drive(path, params, accessToken) {
+  const url = new URL("https://www.googleapis.com/drive/v3/files" + path);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  const response = await fetch(url, {headers: {Authorization: "Bearer " + accessToken}});
+  if (!response.ok) {
+    if (response.status === 401) token = "";
+    throw new Error("Google Drive non ha consentito la lettura. Controlla l’account e i permessi della cartella.");
+  }
+  return response;
+}
+
+async function listFolder(id, accessToken) {
+  const files = [];
+  let pageToken;
+  do {
+    const params = {
+      q: "'" + id + "' in parents and trashed = false",
+      fields: "nextPageToken,files(id,name,description,mimeType)",
+      pageSize: "1000"
+    };
+    if (pageToken) params.pageToken = pageToken;
+    const page = await (await drive("", params, accessToken)).json();
+    files.push(...(page.files || []));
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return files;
+}
 
 function readDate(parts) {
   let year = "";
   let month = "";
+  const monthNames = Array.from({length:12}, (_,index) => new Intl.DateTimeFormat("it",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2020,index,1))));
   for (const part of parts) {
-    const match = part.match(/(?:^|[^0-9])((?:18|19|20)[0-9]{2})(?:[-_. ](0?[1-9]|1[0-2])(?![0-9]))?(?![0-9])/);
-    if (!match) continue;
-    if (year && year !== match[1]) return { year: "da verificare", month: "" };
-    year = match[1];
-    const candidate = match[2]?.padStart(2, "0");
-    if (candidate && month && candidate !== month) return { year: "da verificare", month: "" };
-    month = candidate || month;
-  }
-  if (year && !month) {
-    for (const part of parts.slice(0, -1)) {
-      const match = part.match(/^(0?[1-9]|1[0-2])(?:$|[ ._-])/);
-      const named = monthOptions.find(([, label]) => part.toLowerCase().split(/[^a-z]+/).includes(label));
-      month = match?.[1].padStart(2, "0") || named?.[0] || month;
+    const date = part.match(/(?:^|\D)((?:18|19|20)\d{2})(?:[-_. ](0?[1-9]|1[0-2])(?!\d))?(?!\d)/);
+    if (date) {
+      if (year && year !== date[1]) return {year:"",month:""};
+      year = date[1];
+    }
+    const named = normalize(part).match(new RegExp("\\b(" + monthNames.join("|") + ")\\b"));
+    const numericFolder = part.match(/^(0?[1-9]|1[0-2])(?:$|[ ._-])/);
+    const candidate = date?.[2] || (named ? monthNames.indexOf(named[1])+1 : numericFolder?.[1]);
+    if (candidate) {
+      if (month && month !== Number(candidate)) return {year,month:""};
+      month = Number(candidate);
     }
   }
-  return { year: year || "non noto", month };
+  return {year,month};
 }
 
-function photoRecord(file) {
-  const path = file.webkitRelativePath || file.name;
-  const parts = path.split("/");
-  const name = parts.pop().replace(/\.[^.]+$/, "");
-  const family = parts.find(part => /^(mazzi|borgese|finardi|condivise|archivio condiviso)$/i.test(part)) || "";
-  return { file, path, family, ...readDate([...parts, name]) };
-}
-
-function initGallery(suffix) {
-  const get = id => document.getElementById(id + suffix);
-  const picker = get("cartella");
-  const year = get("anno");
-  const month = suffix ? null : get("mese");
-  const family = suffix ? null : get("famiglia");
-  const search = suffix ? null : get("luogo");
-  const results = get("risultati");
-  const status = get("esito");
-  const more = get("altre");
-  let records = [];
-  let urls = [];
-  let limit = 48;
-
-  month?.append(...monthOptions.map(([value, name]) => new Option(name, value)), new Option("Mese non noto", "?"));
-
-  function render() {
-    urls.forEach(url => URL.revokeObjectURL(url));
-    urls = [];
-    results.replaceChildren();
-    const query = search?.value.trim().toLocaleLowerCase("it") || "";
-    const matches = records.filter(record =>
-      (!year.value || record.year === year.value) &&
-      (!month?.value || (record.month || "?") === month.value) &&
-      (!family?.value || record.family === family.value) &&
-      (!query || record.path.toLocaleLowerCase("it").includes(query))
-    );
-    status.textContent = matches.length === 1 ? "1 foto" : matches.length + " foto";
-    more.hidden = matches.length <= limit;
-
-    let previousYear;
-    for (const record of matches.slice(0, limit)) {
-      if (suffix && record.year !== previousYear) {
-        const heading = document.createElement("h3");
-        heading.textContent = record.year;
-        heading.style.gridColumn = "1 / -1";
-        results.append(heading);
-        previousYear = record.year;
+async function findPhotos(id, accessToken, initialPath, filters) {
+  const queue = [{id,path:initialPath}];
+  const matches = [];
+  const query = normalize(filters.testo.trim()).split(/\s+/).filter(Boolean);
+  for (let offset = 0; offset < queue.length; offset++) {
+    const current = queue[offset];
+    for (const file of await listFolder(current.id, accessToken)) {
+      if (file.mimeType === "application/vnd.google-apps.folder") {
+        queue.push({id:file.id,path:[...current.path,file.name]});
+        continue;
       }
-      const url = URL.createObjectURL(record.file);
-      urls.push(url);
-      const figure = document.createElement("figure");
-      const link = document.createElement("a");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener";
-      const image = document.createElement("img");
-      image.src = url;
-      image.alt = record.file.name;
-      image.loading = "lazy";
-      link.append(image);
-      const caption = document.createElement("figcaption");
-      caption.textContent = [record.file.name, monthLabels.get(record.month), record.year].filter(Boolean).join(" · ");
-      figure.append(link, caption);
-      results.append(figure);
+      if (!file.mimeType.startsWith("image/")) continue;
+      const path = [...current.path,file.name];
+      const date = readDate(path);
+      const searchable = normalize([...path,file.description || ""].join(" "));
+      if (filters.anno && !mazziYears[filters.anno] && date.year !== filters.anno) continue;
+      if (filters.anno && !initialPath.length && date.year !== filters.anno) continue;
+      if (filters.mese && date.month !== Number(filters.mese)) continue;
+      if (query.some(word => !searchable.includes(word))) continue;
+      matches.push({file,path:current.path});
     }
   }
-
-  picker.addEventListener("change", () => {
-    records = Array.from(picker.files)
-      .filter(file => /\.(?:jpe?g|png|webp|gif|avif)$/i.test(file.name))
-      .map(photoRecord)
-      .sort((a, b) => b.year.localeCompare(a.year, "it", { numeric: true }) || a.path.localeCompare(b.path, "it", { numeric: true }));
-    year.replaceChildren(new Option("Tutti", ""), ...Array.from(new Set(records.map(record => record.year)), value => new Option(value, value)));
-    if (family) {
-      family.replaceChildren(new Option("Tutte", ""), ...Array.from(new Set(records.map(record => record.family).filter(Boolean)), value => new Option(value, value)));
-    }
-    limit = 48;
-    render();
-  });
-  for (const filter of [year, month, family, search].filter(Boolean)) {
-    filter.addEventListener("input", () => {
-      limit = 48;
-      render();
-    });
-  }
-  more.addEventListener("click", () => {
-    limit += 48;
-    render();
-  });
+  return matches;
 }
 
-initGallery("");
-initGallery("-album");
+async function openPhoto(file, accessToken) {
+  const request = ++viewerRequest;
+  photo.removeAttribute("src");
+  title.textContent = file.name + " · caricamento";
+  if (!viewer.open) viewer.showModal();
+  try {
+    const response = await drive("/" + encodeURIComponent(file.id), {alt:"media"}, accessToken);
+    const blob = await response.blob();
+    if (request !== viewerRequest || !viewer.open) return;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = URL.createObjectURL(blob);
+    photo.src = imageUrl;
+    photo.alt = file.name;
+    title.textContent = file.name;
+  } catch (error) {
+    if (request === viewerRequest) title.textContent = error.message;
+  }
+}
+
+function showResults(items, accessToken) {
+  thumbnailObserver?.disconnect();
+  for (const url of thumbnailUrls) URL.revokeObjectURL(url);
+  thumbnailUrls.clear();
+  results.replaceChildren();
+  thumbnailObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const img = entry.target;
+      thumbnailObserver.unobserve(img);
+      drive("/" + encodeURIComponent(img.dataset.file), {alt:"media"}, accessToken)
+        .then(response => response.blob())
+        .then(blob => {
+          if (!img.isConnected) return;
+          const url = URL.createObjectURL(blob);
+          thumbnailUrls.add(url);
+          img.src = url;
+          img.hidden = false;
+        }).catch(() => {});
+    }
+  });
+  const cards = items.map(({file,path}) => {
+    const figure = document.createElement("figure");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = file.name;
+    button.addEventListener("click", () => openPhoto(file, accessToken));
+    const img = document.createElement("img");
+    img.alt = "";
+    img.hidden = true;
+    img.dataset.file = file.id;
+    button.prepend(img);
+    const caption = document.createElement("figcaption");
+    caption.textContent = [path.join(" / "),file.description].filter(Boolean).join(" · ");
+    figure.append(button,caption);
+    thumbnailObserver.observe(img);
+    return figure;
+  });
+  results.replaceChildren(...cards);
+}
+
+viewer.addEventListener("close", () => {
+  viewerRequest++;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = "";
+  photo.removeAttribute("src");
+});
+form.elements.famiglia.addEventListener("change", fillYears);
+fillYears();
+function enableSearch() {
+  if (!form.dataset.clientId || !window.google?.accounts?.oauth2) return;
+  searchButton.disabled = false;
+  status.textContent = "Imposta i filtri. Google potrà chiederti di accedere.";
+}
+enableSearch();
+addEventListener("load", enableSearch);
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  searchButton.disabled = true;
+  status.textContent = "Ricerca su Google Drive in corso…";
+  const filters = Object.fromEntries(new FormData(form));
+  try {
+    const accessToken = await authorize();
+    const knownYear = filters.famiglia === "Mazzi" ? mazziYears[filters.anno] : "";
+    const items = await findPhotos(knownYear || folders[filters.famiglia], accessToken, knownYear ? [filters.anno] : [], filters);
+    showResults(items, accessToken);
+    status.textContent = items.length ? items.length + " foto trovate." : "Nessuna foto corrisponde ai filtri.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    searchButton.disabled = false;
+  }
+});
