@@ -16,7 +16,7 @@ nav{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.4
 nav a,.button{text-decoration:none} nav a:hover{text-decoration:underline}
 .button{background:var(--olive);color:white;padding:.4rem .8rem;border-radius:.25rem;display:inline-block}
 figure{margin:1.55rem 0 1.25rem;text-align:center}
-figure img{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border:7px solid #fffdf6;outline:1px solid var(--line);box-shadow:0 6px 16px #2c231529;filter:sepia(.14)}
+figure img{display:block;width:100%;height:auto;border:7px solid #fffdf6;outline:1px solid var(--line);box-shadow:0 6px 16px #2c231529}
 figcaption{font-style:italic;margin-top:.7rem}
 h1,h2,h3{line-height:1.15;font-weight:normal}
 h1{font-size:clamp(1.7rem,5vw,2.4rem);text-align:center;margin:1.3rem 0}
@@ -33,7 +33,7 @@ summary{cursor:pointer;font-size:1.3rem}
 input,select,button{font:inherit}select,input[type="search"]{padding:.35rem;max-width:100%}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1rem}.gallery figure{margin:0;text-align:left;overflow-wrap:anywhere}.gallery img{aspect-ratio:4/3;filter:none;border:0;outline:0;box-shadow:none}.gallery a{display:block}
 footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;padding:1rem;color:#484d3a}
-@media(max-width:640px){.cards{grid-template-columns:1fr;gap:.55rem}figure img{aspect-ratio:2/1}.archive{align-items:flex-start;flex-direction:column}nav{gap:.45rem .9rem}}
+@media(max-width:640px){.cards{grid-template-columns:1fr;gap:.55rem}.archive{align-items:flex-start;flex-direction:column}nav{gap:.45rem .9rem}}
 </style>
 </head>
 <body>
@@ -44,7 +44,7 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 </nav>
 </header>
 <main>
-<figure><img src="copertina.jpg" width="1650" height="550" alt="Scena illustrativa di un pranzo di famiglia in giardino"><figcaption>Un ritrovo di famiglia · immagine illustrativa</figcaption></figure>
+<figure><img src="copertina-famiglia.jpg" width="1539" height="1022" alt="Ritratto di famiglia con Paolo, Rita, Cami e Maggie"><figcaption>Paolo, Rita, Cami e Maggie</figcaption></figure>
 <section id="famiglie" aria-labelledby="titolo">
 <h1 id="titolo">Le nostre famiglie</h1>
 <div class="cards">
