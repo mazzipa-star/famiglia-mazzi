@@ -42,6 +42,7 @@ const form = document.getElementById("ricerca-drive");
 const years = document.getElementById("anno-ricerca");
 const status = document.getElementById("stato-drive");
 const results = document.getElementById("risultati-drive");
+const monthCards = document.getElementById("raccolte-mese");
 const viewer = document.getElementById("visore-drive");
 const photo = document.getElementById("foto-drive");
 const title = document.getElementById("titolo-foto");
@@ -241,6 +242,7 @@ function resetFacets() {
   descriptions.replaceChildren();
   form.elements.testo.value = "";
   results.replaceChildren();
+  monthCards.replaceChildren();
   if (!form.dataset.clientId) return;
   if (token && Date.now() < expires && !searchButton.disabled) {
     form.requestSubmit();
@@ -257,9 +259,7 @@ function listMonths(items) {
   monthsMenu.disabled = options.length === 0;
 }
 
-function renderSelection() {
-  const month = monthsMenu.value;
-  const items = indexed.filter(item => !month || String(item.date.month || "?") === month);
+function contentLabels(items) {
   const labels = new Set();
   for (const {file,path} of items) {
     const folderLabels = path.filter(part => !/^\d{4}$/.test(part))
@@ -271,12 +271,49 @@ function renderSelection() {
       if (label && !/^\d+$|^(img|image|dsc|pxl)[-_ ]?\d+/i.test(label)) labels.add(label);
     }
   }
-  descriptions.replaceChildren(...[...labels].sort((a,b) => a.localeCompare(b,"it")).map(label => new Option(label,label)));
+  return [...labels].sort((a,b) => a.localeCompare(b,"it"));
+}
+
+function renderMonthCards(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = String(item.date.month || "?");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const cards = [...monthsMenu.options].filter(option => groups.has(option.value)).map(option => {
+    const group = groups.get(option.value);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "raccolta-mese";
+    button.dataset.month = option.value;
+    button.setAttribute("aria-pressed", String(monthsMenu.value === option.value));
+    const heading = document.createElement("strong");
+    heading.textContent = "📁 " + option.label;
+    const count = document.createElement("span");
+    count.textContent = group.length + " foto";
+    const detail = document.createElement("small");
+    detail.textContent = contentLabels(group).slice(0, 3).join(" · ");
+    button.append(heading, count, detail);
+    button.addEventListener("click", () => {
+      monthsMenu.value = monthsMenu.value === option.value ? "" : option.value;
+      monthsMenu.dispatchEvent(new Event("change"));
+    });
+    return button;
+  });
+  monthCards.replaceChildren(...cards);
+}
+
+function renderSelection() {
+  const month = monthsMenu.value;
+  const items = indexed.filter(item => !month || String(item.date.month || "?") === month);
+  descriptions.replaceChildren(...contentLabels(items).map(label => new Option(label,label)));
   const words = normalize(form.elements.testo.value.trim()).split(/\s+/).filter(Boolean);
   const matching = items.filter(({file,path}) => {
     const searchable = normalize([...path,file.name,file.description || ""].join(" "));
     return words.every(word => searchable.includes(word));
   });
+  for (const card of monthCards.children) card.setAttribute("aria-pressed", String(card.dataset.month === month));
   showResults(matching,token);
   status.textContent = matching.length ? matching.length + " foto trovate." : "Nessuna foto corrisponde ai filtri.";
 }
@@ -310,6 +347,7 @@ form.addEventListener("submit", async event => {
       indexed = items;
       indexedKey = key;
       listMonths(items);
+      renderMonthCards(items);
     }
     renderSelection();
   } catch (error) {
