@@ -245,7 +245,7 @@ function resetFacets() {
   if (token && Date.now() < expires && !searchButton.disabled) {
     form.requestSubmit();
   } else {
-    status.textContent = "Premi Cerca su Drive per caricare i mesi disponibili.";
+    status.textContent = "Premi Cerca in archivio per caricare i mesi disponibili.";
   }
 }
 
@@ -291,7 +291,7 @@ fillYears();
 function enableSearch() {
   if (!form.dataset.clientId || !window.google?.accounts?.oauth2) return;
   searchButton.disabled = false;
-  status.textContent = "Scegli famiglia e anno, poi premi Cerca su Drive per caricare i mesi disponibili.";
+  status.textContent = "Scegli famiglia e anno, poi premi Cerca in archivio per caricare i mesi disponibili.";
 }
 enableSearch();
 addEventListener("load", enableSearch);
