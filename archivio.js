@@ -115,6 +115,10 @@ async function listFolder(id, accessToken) {
   return files;
 }
 
+function catalogName(name) {
+  return name.replace(/^((?:18|19|20)\d{2})[\s._–—-]+(?:18|19|20)\d{2}(?=[\s._–—-]|$)/, "$1");
+}
+
 function readDate(parts) {
   let year = "";
   let month = "";
@@ -148,13 +152,14 @@ async function findPhotos(id, accessToken, initialPath, filters) {
         continue;
       }
       if (!file.mimeType.startsWith("image/")) continue;
-      const path = [...current.path,file.name];
+      const name = catalogName(file.name);
+      const path = [...current.path,name];
       const date = readDate(path);
       const searchable = normalize([...path,file.description || ""].join(" "));
       if (filters.anno && !initialPath.length && date.year !== filters.anno) continue;
       if (filters.mese && date.month !== Number(filters.mese)) continue;
       if (query.some(word => !searchable.includes(word))) continue;
-      matches.push({file,path:current.path,date});
+      matches.push({file:{...file,name},path:current.path,date});
     }
   }
   return matches;
