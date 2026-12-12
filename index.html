@@ -31,7 +31,9 @@ section.panel,details{margin:1rem 0;padding:1rem 1.35rem;scroll-margin-top:1rem}
 summary{cursor:pointer;font-size:1.3rem}
 .filters{display:flex;flex-wrap:wrap;gap:.8rem;margin:1rem 0}.filters label{display:grid;gap:.25rem}
 input,select,button{font:inherit}select,input[type="search"]{padding:.35rem;max-width:100%}
-.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1rem}.gallery figure{margin:0;text-align:left;overflow-wrap:anywhere}.gallery img{aspect-ratio:4/3;filter:none;border:0;outline:0;box-shadow:none}.gallery a{display:block}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1rem}.gallery figure{margin:0;text-align:left;overflow-wrap:anywhere}.gallery img{aspect-ratio:4/3;object-fit:contain;filter:none;border:0;outline:0;box-shadow:none}
+#visore-drive{width:min(92vw,1100px);max-width:92vw;max-height:92vh;overflow:auto}
+#foto-drive{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;object-fit:contain;margin-inline:auto}.gallery a{display:block}
 footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;padding:1rem;color:#484d3a}
 @media(max-width:640px){.cards{grid-template-columns:1fr;gap:.55rem}.archive{align-items:flex-start;flex-direction:column}nav{gap:.45rem .9rem}}
 </style>
@@ -71,9 +73,9 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 <p id="stato-drive" role="status">La ricerca nel sito richiede il collegamento autorizzato a Google Drive.</p>
 <div class="gallery" id="risultati-drive"></div>
 </form>
-<dialog id="visore-drive" style="max-width:min(95vw,1100px);max-height:92vh">
+<dialog id="visore-drive">
 <form method="dialog"><button>Chiudi foto</button></form>
-<p id="titolo-foto"></p><img id="foto-drive" alt="" style="max-width:100%;max-height:72vh;object-fit:contain">
+<p id="titolo-foto"></p><img id="foto-drive" alt="">
 </dialog>
 </details>
 <details id="selezione"><summary>Album di famiglia</summary><p>Le foto selezionate in alta definizione saranno consultabili qui dopo il collegamento della cartella su Drive.</p></details>
