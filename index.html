@@ -40,6 +40,7 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 .raccolta-mese{display:grid;gap:.2rem;text-align:left;padding:.65rem;background:#fffdf6;border:1px solid var(--line);border-radius:.3rem;color:inherit;cursor:pointer}
 .raccolta-mese[aria-pressed=true]{background:#e5e8d2;border-color:var(--olive)}
 .raccolta-mese small{overflow-wrap:anywhere}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -86,7 +87,18 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 <details id="selezione"><summary>Album di famiglia</summary><p>Le foto selezionate in alta definizione saranno consultabili qui dopo il collegamento della cartella su Drive.</p></details>
 <details id="storie"><summary>Storie e documenti</summary><p>Qui troveranno posto racconti, lettere e documenti di famiglia.</p></details>
 <details id="archivio"><summary>Archivio condiviso</summary><p>La cartella raccoglie i ricordi condivisi tra le famiglie. Accedi con il tuo account Google autorizzato per consultarla. Per aggiungere file serve il permesso di modifica su Drive.</p><p><a class="button" href="https://drive.google.com/drive/folders/17F9oS3khWo3Kgt2sdeAaAwXR-71wgWY8">Apri l’Archivio condiviso su Google Drive</a></p></details>
-<section class="panel" id="accesso"><h2>Accesso riservato</h2><p>Gli account familiari saranno attivati prima del caricamento dei contenuti privati.</p></section>
+<section class="panel" id="accesso">
+<h2>Accesso riservato</h2>
+<form id="accesso-sito">
+<div class="filters">
+<label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+</div>
+<button type="submit" class="button">Accedi al sito</button>
+</form>
+<button id="esci-sito" type="button" class="button" hidden>Esci</button>
+<p id="stato-accesso" role="status"></p>
+</section>
 </main>
 <footer>Famiglia Mazzi · Album di famiglia</footer>
 <script>
@@ -99,5 +111,80 @@ openSection();
 </script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script src="archivio.js?v=0e706a0" defer></script>
+<script>
+(() => {
+  const origin = "https://tszqlbmbmpctjvixmvau.supabase.co";
+  const apiKey = "sb_publishable_3qVXQTg-FgOmblOiYNrmGg_iRYsGkJZ";
+  const form = document.getElementById("accesso-sito");
+  const logout = document.getElementById("esci-sito");
+  const status = document.getElementById("stato-accesso");
+  const submit = form.querySelector('button[type="submit"]');
+  const branches = {mazzi:"Mazzi",borgese:"Borgese",finardi:"Finardi",condiviso:"Archivio condiviso"};
+  let session = null;
+  let expiration;
+
+  function clearSession() {
+    clearTimeout(expiration);
+    session = null;
+    form.hidden = false;
+    logout.hidden = true;
+  }
+
+  async function api(path, options = {}) {
+    const headers = {apikey:apiKey, ...options.headers};
+    if (session?.access_token) headers.Authorization = "Bearer " + session.access_token;
+    return fetch(origin + path, {...options,headers,cache:"no-store"});
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    status.textContent = "Accesso in corso…";
+    try {
+      const fields = new FormData(form);
+      form.elements.password.value = "";
+      const response = await api("/auth/v1/token?grant_type=password", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:fields.get("email").trim(),password:fields.get("password")})
+      });
+      if (!response.ok) {
+        status.textContent = response.status === 429 ? "Troppi tentativi. Riprova tra poco." : response.status >= 500 ? "Servizio temporaneamente non disponibile." : "Accesso non riuscito. Verifica email e password.";
+        return;
+      }
+      session = await response.json();
+      if (!session.access_token) throw new Error();
+      const grants = await api("/rest/v1/archive_memberships?select=branch");
+      if (!grants.ok) throw new Error();
+      const memberships = (await grants.json()).map(item => branches[item.branch]).filter(Boolean);
+      form.hidden = true;
+      logout.hidden = false;
+      status.textContent = memberships.length ? "Accesso riuscito. Sezioni assegnate: " + memberships.join(", ") + "." : "Accesso riuscito. Il tuo account è in attesa dell’assegnazione delle sezioni.";
+      expiration = setTimeout(() => {
+        clearSession();
+        status.textContent = "Sessione scaduta. Accedi di nuovo.";
+      }, Math.max(0, Number(session.expires_in) * 1000));
+    } catch {
+      clearSession();
+      status.textContent = "Il sito non è riuscito a completare l’accesso. Riprova tra poco.";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    try {
+      await api("/auth/v1/logout?scope=local", {method:"POST"});
+    } catch {
+      // The local session is cleared even if the request fails.
+    } finally {
+      clearSession();
+      logout.disabled = false;
+      status.textContent = "Sei uscito dal sito.";
+    }
+  });
+})();
+</script>
 </body>
 </html>
