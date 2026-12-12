@@ -52,8 +52,7 @@ const descriptions = document.getElementById("descrizioni-drive");
 const monthFormat = new Intl.DateTimeFormat("it", {month:"long", timeZone:"UTC"});
 let indexedKey = "";
 let indexed = [];
-let token = "";
-let expires = 0;
+let token = null;
 let imageUrl = "";
 let viewerRequest = 0;
 let thumbnailObserver;
@@ -68,33 +67,15 @@ function fillYears() {
   years.replaceChildren(new Option("Tutti", ""), ...values.map(value => new Option(value, value)));
 }
 
-function authorize() {
-  if (token && Date.now() < expires) return Promise.resolve(token);
-  return new Promise((resolve, reject) => {
-    google.accounts.oauth2.initTokenClient({
-      client_id: form.dataset.clientId,
-      scope: "https://www.googleapis.com/auth/drive.readonly",
-      error_callback: () => reject(new Error("Accesso a Google Drive interrotto.")),
-      callback: response => {
-        if (!response.access_token) {
-          reject(new Error("Autorizzazione Google Drive non concessa."));
-          return;
-        }
-        token = response.access_token;
-        expires = Date.now() + (Number(response.expires_in) - 30) * 1000;
-        resolve(token);
-      }
-    }).requestAccessToken();
-  });
-}
-
-async function drive(path, params, accessToken) {
-  const url = new URL("https://www.googleapis.com/drive/v3/files" + path);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  const response = await fetch(url, {headers: {Authorization: "Bearer " + accessToken}});
+async function drive(path, params, session) {
+  const branch = {Mazzi:"mazzi", Borgese:"borgese", Finardi:"finardi", "Archivio condiviso":"condiviso"}[form.elements.famiglia.value];
+  const id = path ? path.slice(1) : params.q.match(/^'([\w-]+)' in parents/)[1];
+  const query = new URLSearchParams({branch,id,action:path ? "photo" : "list"});
+  if (params.pageToken) query.set("pageToken",params.pageToken);
+  const response = await session.api("/functions/v1/drive-archive?" + query);
   if (!response.ok) {
-    if (response.status === 401) token = "";
-    throw new Error("Google Drive non ha consentito la lettura. Controlla l’account e i permessi della cartella.");
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || "Archivio temporaneamente indisponibile.");
   }
   return response;
 }
@@ -243,12 +224,13 @@ function resetFacets() {
   form.elements.testo.value = "";
   results.replaceChildren();
   monthCards.replaceChildren();
-  if (!form.dataset.clientId) return;
-  if (token && Date.now() < expires && !searchButton.disabled) {
-    form.requestSubmit();
-  } else {
-    status.textContent = "Premi Cerca in archivio per caricare i mesi disponibili.";
-  }
+  indexedKey = "";
+  indexed = [];
+  thumbnailObserver?.disconnect();
+  for (const url of thumbnailUrls) URL.revokeObjectURL(url);
+  thumbnailUrls.clear();
+  if (!token) return;
+  status.textContent = "Premi Cerca in archivio per caricare i mesi disponibili.";
 }
 
 function listMonths(items) {
@@ -318,6 +300,20 @@ function renderSelection() {
   status.textContent = matching.length ? matching.length + " foto trovate." : "Nessuna foto corrisponde ai filtri.";
 }
 
+for (const link of document.querySelectorAll("[data-archive-branch]")) {
+  link.addEventListener("click", event => {
+    if (!token?.memberships.includes(link.dataset.archiveBranch)) {
+      if (!token) {
+        event.preventDefault();
+        location.hash = "accesso";
+      }
+      return;
+    }
+    form.elements.famiglia.value = link.dataset.archiveBranch;
+    form.elements.famiglia.dispatchEvent(new Event("change"));
+  });
+}
+
 form.elements.famiglia.addEventListener("change", () => {fillYears(); resetFacets();});
 years.addEventListener("change", resetFacets);
 monthsMenu.addEventListener("change", () => {
@@ -325,13 +321,19 @@ monthsMenu.addEventListener("change", () => {
   if (indexedKey === selectionKey()) renderSelection();
 });
 fillYears();
-function enableSearch() {
-  if (!form.dataset.clientId || !window.google?.accounts?.oauth2) return;
-  searchButton.disabled = false;
-  status.textContent = "Scegli famiglia e anno, poi premi Cerca in archivio per caricare i mesi disponibili.";
-}
-enableSearch();
-addEventListener("load", enableSearch);
+addEventListener("archive-session", event => {
+  token = event.detail;
+  const allowed = new Set(token?.memberships ?? []);
+  for (const option of form.elements.famiglia.options) option.disabled = !allowed.has(option.value);
+  const firstAllowed = Array.from(form.elements.famiglia.options).find(option => !option.disabled);
+  if (firstAllowed && !allowed.has(form.elements.famiglia.value)) form.elements.famiglia.value = firstAllowed.value;
+  form.hidden = !firstAllowed;
+  searchButton.disabled = !firstAllowed;
+  fillYears();
+  if (viewer.open) viewer.close();
+  resetFacets();
+  status.textContent = firstAllowed ? "Scegli famiglia e anno, poi premi Cerca in archivio." : token ? "Nessun archivio assegnato al tuo account." : "Accedi al sito per consultare l’archivio.";
+});
 form.addEventListener("submit", async event => {
   event.preventDefault();
   searchButton.disabled = true;
@@ -339,11 +341,12 @@ form.addEventListener("submit", async event => {
   const filters = Object.fromEntries(new FormData(form));
   const key = selectionKey();
   try {
-    const accessToken = await authorize();
+    const accessToken = token;
+    if (!accessToken) return;
     if (indexedKey !== key || monthsMenu.disabled) {
       const knownYear = filters.famiglia === "Mazzi" ? mazziYears[filters.anno] : "";
       const items = await findPhotos(knownYear || folders[filters.famiglia], accessToken, knownYear ? [filters.anno] : [], {...filters,mese:"",testo:""});
-      if (key !== selectionKey()) return;
+      if (accessToken !== token || key !== selectionKey()) return;
       indexed = items;
       indexedKey = key;
       listMonths(items);
@@ -351,9 +354,9 @@ form.addEventListener("submit", async event => {
     }
     renderSelection();
   } catch (error) {
-    status.textContent = error.message;
+    if (token && key === selectionKey()) status.textContent = error.message;
   } finally {
-    searchButton.disabled = false;
-    if (key !== selectionKey() && token && Date.now() < expires) form.requestSubmit();
+    searchButton.disabled = !token;
+
   }
 });

@@ -61,12 +61,12 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 </div>
 </section>
 <div class="archive"><h2>Archivio condiviso</h2><a class="button" href="#archivio">Sfoglia l’archivio</a></div>
-<details id="mazzi"><summary>Famiglia Mazzi</summary><p>Le foto sono organizzate per anno. Per aprirle, accedi a Google con un account autorizzato.</p><p><a href="https://drive.google.com/drive/folders/1CsEUDymhHhwySG-Wj8sykHTO2xkBJrou">Apri l’archivio foto Mazzi su Google Drive</a></p></details>
-<details id="borgese"><summary>Famiglia Borgese</summary><p>Gli album e i racconti dei Borgese verranno aggiunti dopo l’attivazione dell’area riservata.</p></details>
-<details id="finardi"><summary>Famiglia Finardi</summary><p>Gli album e i racconti dei Finardi verranno aggiunti dopo l’attivazione dell’area riservata.</p></details>
+<details id="mazzi"><summary>Famiglia Mazzi</summary><p><a href="#album" data-archive-branch="Mazzi">Consulta le foto nell’archivio</a></p></details>
+<details id="borgese"><summary>Famiglia Borgese</summary><p><a href="#album" data-archive-branch="Borgese">Consulta le foto nell’archivio</a></p></details>
+<details id="finardi"><summary>Famiglia Finardi</summary><p><a href="#album" data-archive-branch="Finardi">Consulta le foto nell’archivio</a></p></details>
 <details id="albero"><summary>Albero genealogico</summary><p>Il collegamento con i Martinelli passa da Grazia «Graziella» Martinelli ed Eros Mazzi.</p><p><a href="https://mazzipa-star.github.io/FAMIGLIA-MARTINELLI/genealogia.html">Consulta la genealogia Martinelli</a> e seleziona il ramo <strong>Graziella</strong>.</p></details>
 <details id="album"><summary>Archivio foto e video</summary>
-<form id="ricerca-drive" data-client-id="40870505534-egm5ur5prcak7pn30svee7msvdbpmv00.apps.googleusercontent.com">
+<form id="ricerca-drive" hidden>
 <div class="filters">
 <label>Famiglia <select name="famiglia"><option>Mazzi</option><option>Borgese</option><option>Finardi</option><option>Archivio condiviso</option></select></label>
 <label>Anno <select id="anno-ricerca" name="anno"><option value="">Tutti</option><option value="1980">1980</option><option value="1983">1983</option><option value="1988">1988</option><option value="1989">1989</option><option value="1990">1990</option><option value="1993">1993</option><option value="1994">1994</option><option value="1995">1995</option><option value="1996">1996</option><option value="1997">1997</option><option value="1998">1998</option><option value="1999">1999</option><option value="2000">2000</option><option value="2001">2001</option><option value="2002">2002</option><option value="2003">2003</option><option value="2004">2004</option><option value="2005">2005</option><option value="2006">2006</option><option value="2007">2007</option><option value="2008">2008</option><option value="2009">2009</option><option value="2012">2012</option><option value="2013">2013</option><option value="2014">2014</option><option value="2015">2015</option></select></label>
@@ -75,10 +75,11 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 </div>
 <button id="cerca-drive" type="submit" disabled>Cerca in archivio</button>
 
-<p id="stato-drive" role="status">La ricerca nel sito richiede il collegamento autorizzato a Google Drive.</p>
+
 <div id="raccolte-mese" aria-label="Raccolte per mese"></div>
 <div class="gallery" id="risultati-drive"></div>
 </form>
+<p id="stato-drive" role="status">Accedi al sito per consultare l’archivio. <a href="#accesso">Accedi</a></p>
 <dialog id="visore-drive">
 <form method="dialog"><button>Chiudi foto</button></form>
 <p id="titolo-foto"></p><img id="foto-drive" alt="">
@@ -86,7 +87,7 @@ footer{text-align:center;border-top:1px solid var(--line);margin-top:2rem;paddin
 </details>
 <details id="selezione"><summary>Album di famiglia</summary><p>Le foto selezionate in alta definizione saranno consultabili qui dopo il collegamento della cartella su Drive.</p></details>
 <details id="storie"><summary>Storie e documenti</summary><p>Qui troveranno posto racconti, lettere e documenti di famiglia.</p></details>
-<details id="archivio"><summary>Archivio condiviso</summary><p>La cartella raccoglie i ricordi condivisi tra le famiglie. Accedi con il tuo account Google autorizzato per consultarla. Per aggiungere file serve il permesso di modifica su Drive.</p><p><a class="button" href="https://drive.google.com/drive/folders/17F9oS3khWo3Kgt2sdeAaAwXR-71wgWY8">Apri l’Archivio condiviso su Google Drive</a></p></details>
+<details id="archivio"><summary>Archivio condiviso</summary><p><a href="#album" data-archive-branch="Archivio condiviso">Consulta le foto nell’archivio</a></p></details>
 <section class="panel" id="accesso">
 <h2>Accesso riservato</h2>
 <form id="accesso-sito">
@@ -109,8 +110,7 @@ function openSection() {
 addEventListener('hashchange', openSection);
 openSection();
 </script>
-<script src="https://accounts.google.com/gsi/client" async></script>
-<script src="archivio.js?v=0e706a0" defer></script>
+<script src="archivio.js?v=session-drive" defer></script>
 <script>
 (() => {
   const origin = "https://tszqlbmbmpctjvixmvau.supabase.co";
@@ -126,6 +126,7 @@ openSection();
   function clearSession() {
     clearTimeout(expiration);
     session = null;
+    dispatchEvent(new CustomEvent("archive-session"));
     form.hidden = false;
     logout.hidden = true;
   }
@@ -157,6 +158,9 @@ openSection();
       const grants = await api("/rest/v1/archive_memberships?select=branch");
       if (!grants.ok) throw new Error();
       const memberships = (await grants.json()).map(item => branches[item.branch]).filter(Boolean);
+      const archiveToken = session.access_token;
+      const archiveApi = (path) => fetch(origin + path, {headers:{apikey:apiKey,Authorization:"Bearer " + archiveToken},cache:"no-store"});
+      dispatchEvent(new CustomEvent("archive-session", {detail:{api:archiveApi,memberships}}));
       form.hidden = true;
       logout.hidden = false;
       status.textContent = memberships.length ? "Accesso riuscito. Sezioni assegnate: " + memberships.join(", ") + "." : "Accesso riuscito. Il tuo account è in attesa dell’assegnazione delle sezioni.";
