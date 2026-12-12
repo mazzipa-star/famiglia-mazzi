@@ -120,10 +120,10 @@ function readDate(parts) {
   let month = "";
   const monthNames = Array.from({length:12}, (_,index) => new Intl.DateTimeFormat("it",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2020,index,1))));
   for (const part of parts) {
-    const date = part.match(/(?:^|\D)((?:18|19|20)\d{2})(?:[\s._–—-]+(1[0-2]|0?[1-9])(?!\d)|(0[1-9]|1[0-2])(?:(?:0[1-9]|[12]\d|3[01]))?(?!\d)|(?!\d))/);
+    const dates = [...part.matchAll(/(?:^|\D)((?:18|19|20)\d{2})(?:[\s._–—-]+(1[0-2]|0?[1-9])(?!\d)|(0[1-9]|1[0-2])(?:(?:0[1-9]|[12]\d|3[01]))?(?!\d)|(?!\d))/g)];
+    const date = dates.findLast(match => match[2] || match[3]) || dates[0];
     if (date) {
-      if (year && year !== date[1]) return {year:"",month:""};
-      year = date[1];
+      year ||= dates[0][1];
     }
     const named = normalize(part).match(new RegExp("\\b(" + monthNames.join("|") + ")\\b"));
     const numericFolder = part.match(/^(0?[1-9]|1[0-2])(?:$|[ ._-])/);
