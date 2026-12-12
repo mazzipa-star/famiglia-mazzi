@@ -236,12 +236,17 @@ function selectionKey() {
 }
 
 function resetFacets() {
-  monthsMenu.replaceChildren(new Option("Tutti", ""));
+  monthsMenu.replaceChildren(new Option("Da caricare da Drive", ""));
   monthsMenu.disabled = true;
   descriptions.replaceChildren();
   form.elements.testo.value = "";
   results.replaceChildren();
-  if (form.dataset.clientId) status.textContent = "Premi Cerca su Drive per leggere le foto e i filtri di questa selezione.";
+  if (!form.dataset.clientId) return;
+  if (token && Date.now() < expires && !searchButton.disabled) {
+    form.requestSubmit();
+  } else {
+    status.textContent = "Premi Cerca su Drive per caricare i mesi disponibili.";
+  }
 }
 
 function listMonths(items) {
@@ -311,5 +316,6 @@ form.addEventListener("submit", async event => {
     status.textContent = error.message;
   } finally {
     searchButton.disabled = false;
+    if (key !== selectionKey() && token && Date.now() < expires) form.requestSubmit();
   }
 });
